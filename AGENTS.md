@@ -24,7 +24,7 @@ cargo fmt --check
 
 - All four commands above pass.
 - Smoke test: pipe `initialize`, `notifications/initialized` and `tools/list`
-  JSON-RPC lines into the binary (dummy env vars are fine) and see the three tools.
+  JSON-RPC lines into the binary (no env vars needed) and see the three tools.
 - README updated if tools, env vars or setup changed.
 
 <!-- OPENWIKI:START -->
