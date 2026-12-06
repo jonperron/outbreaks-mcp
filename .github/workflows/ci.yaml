@@ -80,4 +80,4 @@ jobs:
             | timeout 30 docker run -i --rm outbreaks-mcp:ci)
           echo "$output"
           tools=$(echo "$output" | jq -r 'select(.id == 2) | .result.tools[].name' | sort | tr '\n' ' ')
-          test "$tools" = "get_measures list_countries list_diseases "
+          test "$tools" = "outbreaks_get_measures outbreaks_list_countries outbreaks_list_diseases "
