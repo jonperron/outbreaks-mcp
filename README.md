@@ -112,6 +112,9 @@ docker run -i --rm \
 `"command": "docker"` with these as `args`. From a container, `localhost` is the
 container itself; use a reachable host (e.g. `host.docker.internal`) for a local API.
 
+Released images are published to `ghcr.io/jonperron/outbreaks-mcp` (tags `X.Y.Z` and `X.Y`),
+so `docker pull ghcr.io/jonperron/outbreaks-mcp` works without building.
+
 ## Glama
 
 The repository is set up for [Glama](https://glama.ai) (`glama.json`, `Dockerfile`).
