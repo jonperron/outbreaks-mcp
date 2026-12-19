@@ -1,5 +1,4 @@
-# Stdio MCP server. Run with: docker run -i --rm -e OUTBREAKS_API_URL=... \
-#   -e OUTBREAKS_APP_ID=... -e OUTBREAKS_TOKEN=... outbreaks-mcp
+# Stdio MCP server. Run with: docker run -i --rm -e OUTBREAKS_API_URL=... outbreaks-mcp
 
 # ---- Stage 1: build the release binary ----
 FROM rust:1.94-slim AS builder

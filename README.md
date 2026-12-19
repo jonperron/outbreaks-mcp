@@ -2,8 +2,8 @@
 
 **TL;DR for humans:** an [MCP](https://modelcontextprotocol.io) server that lets an AI
 assistant look up disease outbreak data (daily cases and deaths from WHO, CDC, ECDC and
-WOAH) through the outbreaks API. You need an outbreaks API URL plus an app id and token
-from it. Install with
+WOAH) through the outbreaks API. All you need is the API's URL: no registration, no
+token. Install with
 `cargo install --locked --git https://github.com/jonperron/outbreaks-mcp`, then add it
 to your client (below).
 
@@ -22,26 +22,18 @@ The API is rate-limited: keep date ranges narrow and filter by country.
 
 ## Configuration
 
-The host (your MCP client, Docker or Glama) supplies credentials as environment
-variables; they are never tool arguments and the token is never logged.
+The host (your MCP client, Docker or Glama) supplies the API URL as an environment
+variable, never as a tool argument. The API needs no credentials.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `OUTBREAKS_API_URL` | yes | API base URL, e.g. `http://localhost:3001` |
-| `OUTBREAKS_APP_ID` | yes | `app_id` from registration (sent as `X-App-Id`) |
-| `OUTBREAKS_TOKEN` | yes | `obk_...` token from registration (sent as `Authorization: Bearer`) |
 
-The server starts and lists its tools without them (so registries can introspect it),
-but tool calls fail with an error naming the missing variables.
+The server starts and lists its tools without it (so registries can introspect it),
+but tool calls fail with an error naming the missing variable.
 
-Register once to get credentials. The token cannot be recovered, so store it safely:
-
-```bash
-curl -X POST "$OUTBREAKS_API_URL/api/register" \
-  -H 'Content-Type: application/json' \
-  -d '{"name": "my-mcp-client", "description": "Personal MCP access"}'
-# => {"app_id": "<uuid>", "token": "obk_..."}
-```
+Earlier versions also needed `OUTBREAKS_APP_ID` and `OUTBREAKS_TOKEN`. They are now
+ignored, so you can remove them from existing configs.
 
 ## Client setup
 
@@ -54,8 +46,6 @@ command otherwise.
 ```bash
 claude mcp add outbreaks \
   -e OUTBREAKS_API_URL=http://localhost:3001 \
-  -e OUTBREAKS_APP_ID=<uuid> \
-  -e OUTBREAKS_TOKEN=obk_... \
   -- outbreaks-mcp
 ```
 
@@ -70,9 +60,7 @@ In `claude_desktop_config.json`, `~/.cursor/mcp.json`,
     "outbreaks": {
       "command": "outbreaks-mcp",
       "env": {
-        "OUTBREAKS_API_URL": "http://localhost:3001",
-        "OUTBREAKS_APP_ID": "<uuid>",
-        "OUTBREAKS_TOKEN": "obk_..."
+        "OUTBREAKS_API_URL": "http://localhost:3001"
       }
     }
   }
@@ -90,9 +78,7 @@ In `.vscode/mcp.json`:
       "type": "stdio",
       "command": "outbreaks-mcp",
       "env": {
-        "OUTBREAKS_API_URL": "http://localhost:3001",
-        "OUTBREAKS_APP_ID": "<uuid>",
-        "OUTBREAKS_TOKEN": "obk_..."
+        "OUTBREAKS_API_URL": "http://localhost:3001"
       }
     }
   }
@@ -104,7 +90,7 @@ In `.vscode/mcp.json`:
 ```bash
 docker build -t outbreaks-mcp .
 docker run -i --rm \
-  -e OUTBREAKS_API_URL=... -e OUTBREAKS_APP_ID=... -e OUTBREAKS_TOKEN=... \
+  -e OUTBREAKS_API_URL=... \
   outbreaks-mcp
 ```
 
@@ -119,8 +105,7 @@ so `docker pull ghcr.io/jonperron/outbreaks-mcp` works without building.
 
 The repository is set up for [Glama](https://glama.ai) (`glama.json`, `Dockerfile`).
 Glama runs the stdio server and exposes it over Streamable HTTP. Set
-`OUTBREAKS_API_URL`, `OUTBREAKS_APP_ID` and `OUTBREAKS_TOKEN` in the Glama
-deployment's environment; Glama encrypts them at rest. A hosted server needs a
+`OUTBREAKS_API_URL` in the Glama deployment's environment. A hosted server needs a
 publicly reachable outbreaks API URL, not `localhost`.
 
 ## Development

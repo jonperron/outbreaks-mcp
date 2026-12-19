@@ -7,8 +7,8 @@ against a `wiremock` mock API.
 ## Rules
 
 - stdout is the MCP channel: never print to it. Diagnostics go to stderr.
-- Never log or display `OUTBREAKS_TOKEN`; do not derive `Debug` on `Outbreaks`.
-- Tools stay read-only; registration is not a tool.
+- The API is open: send no credentials.
+- Tools stay read-only.
 - API failures are tool errors (`CallToolResult::error`), never panics.
 
 ## Commands
