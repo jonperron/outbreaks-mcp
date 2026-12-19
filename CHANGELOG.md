@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0](https://github.com/jonperron/outbreaks-mcp/compare/outbreaks-mcp-v0.2.0...outbreaks-mcp-v1.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* stop sending app credentials to the outbreaks API ([#4](https://github.com/jonperron/outbreaks-mcp/issues/4))
+
+### Features
+
+* stop sending app credentials to the outbreaks API ([#4](https://github.com/jonperron/outbreaks-mcp/issues/4)) ([1bed0ed](https://github.com/jonperron/outbreaks-mcp/commit/1bed0eda2734e5ff08fe546268ff4538bfc5aa5b))
+
 ## [0.2.0](https://github.com/jonperron/outbreaks-mcp/compare/outbreaks-mcp-v0.1.0...outbreaks-mcp-v0.2.0) (2026-12-06)
 
 
