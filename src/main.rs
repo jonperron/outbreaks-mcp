@@ -9,15 +9,13 @@ use rmcp::{
 };
 use serde::Deserialize;
 
-/// Thin MCP client over the outbreaks API. No `Debug`: it holds the token.
-/// Config may be empty so the server still starts and lists tools (e.g. for
+/// Thin MCP client over the outbreaks API, which needs no credentials.
+/// The URL may be empty so the server still starts and lists tools (e.g. for
 /// Glama introspection); tool calls then fail with a configuration error.
 #[derive(Clone)]
 struct Outbreaks {
     http: reqwest::Client,
     base_url: String,
-    app_id: String,
-    token: String,
     tool_router: ToolRouter<Self>,
 }
 
@@ -41,15 +39,13 @@ struct MeasuresArgs {
 
 #[tool_router]
 impl Outbreaks {
-    fn new(base_url: &str, app_id: String, token: String) -> Self {
+    fn new(base_url: &str) -> Self {
         Self {
             http: reqwest::Client::builder()
                 .timeout(Duration::from_secs(60))
                 .build()
                 .expect("HTTP client builds"),
             base_url: base_url.trim_end_matches('/').to_owned(),
-            app_id,
-            token,
             tool_router: Self::tool_router(),
         }
     }
@@ -139,27 +135,15 @@ impl Outbreaks {
     /// GETs `path` and maps the outcome to a tool result: the JSON body as text on
     /// success, a tool error carrying the status and API message otherwise.
     async fn get(&self, path: &str, query: &[(&str, &str)]) -> CallToolResult {
-        let missing: Vec<&str> = [
-            ("OUTBREAKS_API_URL", &self.base_url),
-            ("OUTBREAKS_APP_ID", &self.app_id),
-            ("OUTBREAKS_TOKEN", &self.token),
-        ]
-        .into_iter()
-        .filter(|(_, value)| value.trim().is_empty())
-        .map(|(name, _)| name)
-        .collect();
-        if !missing.is_empty() {
-            return tool_error(format!(
-                "outbreaks-mcp is not configured: set {} in the server environment. \
-                 Get an app id and token with POST /api/register on the outbreaks API.",
-                missing.join(", ")
-            ));
+        if self.base_url.trim().is_empty() {
+            return tool_error(
+                "outbreaks-mcp is not configured: set OUTBREAKS_API_URL in the server environment."
+                    .into(),
+            );
         }
         let response = self
             .http
             .get(format!("{}{path}", self.base_url))
-            .header("X-App-Id", &self.app_id)
-            .bearer_auth(&self.token)
             .query(query)
             .send()
             .await;
@@ -180,7 +164,6 @@ impl Outbreaks {
             .and_then(|v| v["error"].as_str().map(str::to_owned))
             .unwrap_or(body);
         let hint = match status {
-            reqwest::StatusCode::UNAUTHORIZED => " (check OUTBREAKS_APP_ID and OUTBREAKS_TOKEN)",
             reqwest::StatusCode::BAD_REQUEST | reqwest::StatusCode::NOT_FOUND => {
                 " (check the disease id with outbreaks_list_diseases and the country with \
                  outbreaks_list_countries)"
@@ -223,9 +206,8 @@ fn tool_error(message: String) -> CallToolResult {
     name = "outbreaks-mcp",
     instructions = "Outbreak surveillance data (WHO, CDC, ECDC, WOAH): daily case and death \
                     counts per disease and country. Start with outbreaks_list_diseases for \
-                    disease ids and date coverage. All tools are read-only. Credentials come \
-                    from the server environment (OUTBREAKS_API_URL, OUTBREAKS_APP_ID, \
-                    OUTBREAKS_TOKEN), never from tool arguments."
+                    disease ids and date coverage. All tools are read-only and need no \
+                    credentials; the API URL comes from OUTBREAKS_API_URL."
 )]
 impl ServerHandler for Outbreaks {}
 
@@ -235,11 +217,7 @@ fn env(name: &str) -> String {
 
 #[tokio::main]
 async fn main() {
-    let server = Outbreaks::new(
-        &env("OUTBREAKS_API_URL"),
-        env("OUTBREAKS_APP_ID"),
-        env("OUTBREAKS_TOKEN"),
-    );
+    let server = Outbreaks::new(&env("OUTBREAKS_API_URL"));
     // stdout is the MCP channel: diagnostics go to stderr only.
     let result = match server.serve(stdio()).await {
         Ok(service) => service.waiting().await.map(drop).map_err(|e| e.to_string()),
@@ -255,7 +233,7 @@ async fn main() {
 mod tests {
     use wiremock::{
         Mock, MockServer, ResponseTemplate,
-        matchers::{header, method, path, query_param},
+        matchers::{method, path, query_param},
     };
 
     use super::*;
@@ -269,12 +247,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_measures_sends_auth_and_query() {
+    async fn get_measures_sends_the_query_without_credentials() {
         let api = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/api/measures"))
-            .and(header("X-App-Id", "app-1"))
-            .and(header("Authorization", "Bearer obk_test"))
             .and(query_param("disease", "mpox"))
             .and(query_param("since", "2024-01-01"))
             .and(query_param("until", "2024-01-31"))
@@ -283,7 +259,7 @@ mod tests {
             .expect(1)
             .mount(&api)
             .await;
-        let server = Outbreaks::new(&api.uri(), "app-1".into(), "obk_test".into());
+        let server = Outbreaks::new(&api.uri());
 
         let result = server
             .get_measures(Parameters(MeasuresArgs {
@@ -296,31 +272,14 @@ mod tests {
 
         assert_eq!(result.is_error, Some(false));
         assert_eq!(text(&result), r#"{"items":[]}"#);
-    }
-
-    #[tokio::test]
-    async fn unauthorized_becomes_tool_error_with_hint() {
-        let api = MockServer::start().await;
-        Mock::given(path("/api/measures/diseases"))
-            .respond_with(
-                ResponseTemplate::new(401).set_body_string(r#"{"error":"invalid credentials"}"#),
-            )
-            .mount(&api)
-            .await;
-        let server = Outbreaks::new(&api.uri(), "app-1".into(), "obk_bad".into());
-
-        let result = server.list_diseases().await;
-
-        assert_eq!(result.is_error, Some(true));
-        let message = text(&result);
-        assert!(message.contains("401"), "{message}");
-        assert!(message.contains("invalid credentials"), "{message}");
-        assert!(message.contains("OUTBREAKS_TOKEN"), "{message}");
+        let requests = api.received_requests().await.expect("recording is on");
+        assert!(!requests[0].headers.contains_key("authorization"));
+        assert!(!requests[0].headers.contains_key("x-app-id"));
     }
 
     #[test]
     fn tools_are_listed_in_stable_order_with_strict_empty_schema() {
-        let server = Outbreaks::new("", String::new(), String::new());
+        let server = Outbreaks::new("");
         let tools = server.tool_router.list_all();
         let names: Vec<&str> = tools.iter().map(|t| t.name.as_ref()).collect();
         assert_eq!(
@@ -339,7 +298,7 @@ mod tests {
 
     #[tokio::test]
     async fn invalid_dates_become_actionable_tool_errors() {
-        let server = Outbreaks::new("http://unused", "app-1".into(), "obk_test".into());
+        let server = Outbreaks::new("http://unused");
         let call = |since: &str, until: &str| {
             server.get_measures(Parameters(MeasuresArgs {
                 disease: "mpox".into(),
@@ -360,15 +319,12 @@ mod tests {
 
     #[tokio::test]
     async fn missing_config_becomes_tool_error() {
-        let server = Outbreaks::new("", "app-1".into(), " ".into());
+        let server = Outbreaks::new(" ");
 
         let result = server.list_diseases().await;
 
         assert_eq!(result.is_error, Some(true));
         let message = text(&result);
         assert!(message.contains("OUTBREAKS_API_URL"), "{message}");
-        assert!(message.contains("OUTBREAKS_TOKEN"), "{message}");
-        assert!(!message.contains("OUTBREAKS_APP_ID"), "{message}");
-        assert!(message.contains("/api/register"), "{message}");
     }
 }
