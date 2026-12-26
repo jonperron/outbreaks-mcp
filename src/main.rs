@@ -90,11 +90,13 @@ impl Outbreaks {
 
     #[tool(
         name = "outbreaks_get_measures",
-        title = "Get daily case and death counts",
-        description = "Get daily case and death counts for one disease over a date range, per \
-                       country. Returns JSON with new and cumulative counts per day. Get the \
-                       disease id and its date coverage from outbreaks_list_diseases and country \
-                       names from outbreaks_list_countries. Responses can be very large and the \
+        title = "Get case and death counts",
+        description = "Get reported case and death counts for one disease over a date range, \
+                       per country. Returns JSON with new and cumulative counts per date. \
+                       Reporting frequency varies by disease and source, so do not assume one \
+                       record per day or read a missing date as zero. Get the disease id and \
+                       its date coverage from outbreaks_list_diseases and country names from \
+                       outbreaks_list_countries. Responses can be very large and the \
                        API is rate-limited: keep ranges narrow (weeks, not years) and set \
                        `country` when possible. Read-only.",
         annotations(
@@ -204,8 +206,9 @@ fn tool_error(message: String) -> CallToolResult {
 #[tool_handler(
     router = self.tool_router,
     name = "outbreaks-mcp",
-    instructions = "Outbreak surveillance data (WHO, CDC, ECDC, WOAH): daily case and death \
-                    counts per disease and country. Start with outbreaks_list_diseases for \
+    instructions = "Outbreak surveillance data (WHO, CDC, ECDC, WOAH): reported case and \
+                    death counts per disease and country, at a frequency that varies by \
+                    disease and source. Start with outbreaks_list_diseases for \
                     disease ids and date coverage. All tools are read-only and need no \
                     credentials; the API URL comes from OUTBREAKS_API_URL."
 )]

@@ -1,7 +1,7 @@
 # outbreaks-mcp
 
 **TL;DR for humans:** an [MCP](https://modelcontextprotocol.io) server that lets an AI
-assistant look up disease outbreak data (daily cases and deaths from WHO, CDC, ECDC and
+assistant look up disease outbreak data (reported cases and deaths from WHO, CDC, ECDC and
 WOAH) through the outbreaks API. All you need is the API's URL: no registration, no
 token. Install with
 `cargo install --locked --git https://github.com/jonperron/outbreaks-mcp`, then add it
@@ -16,7 +16,7 @@ All tools are read-only and return the API's JSON as text. Errors (bad dates, AP
 |------|---------|------------|
 | `outbreaks_list_diseases` | List the diseases that have outbreak surveillance data. Start here. | none |
 | `outbreaks_list_countries` | List the countries that have data for one disease. | `disease` (id from `outbreaks_list_diseases`, e.g. `mpox`) |
-| `outbreaks_get_measures` | Get daily case and death counts for one disease over a date range, per country. | `disease`; `since`, `until` (inclusive, `YYYY-MM-DD`); `country` (optional, e.g. `France`) |
+| `outbreaks_get_measures` | Get reported case and death counts for one disease over a date range, per country. Reporting frequency varies by disease and source. | `disease`; `since`, `until` (inclusive, `YYYY-MM-DD`); `country` (optional, e.g. `France`) |
 
 The API is rate-limited: keep date ranges narrow and filter by country.
 
