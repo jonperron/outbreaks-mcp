@@ -20,12 +20,14 @@ struct Outbreaks {
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct CountriesArgs {
     /// Disease id exactly as returned by outbreaks_list_diseases (e.g. "mpox").
     disease: String,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct MeasuresArgs {
     /// Disease id exactly as returned by outbreaks_list_diseases (e.g. "mpox").
     disease: String,
@@ -84,6 +86,9 @@ impl Outbreaks {
         )
     )]
     async fn list_countries(&self, Parameters(args): Parameters<CountriesArgs>) -> CallToolResult {
+        if args.disease.trim().is_empty() {
+            return empty_disease();
+        }
         self.get("/api/measures/countries", &[("disease", &args.disease)])
             .await
     }
@@ -107,6 +112,16 @@ impl Outbreaks {
         )
     )]
     async fn get_measures(&self, Parameters(args): Parameters<MeasuresArgs>) -> CallToolResult {
+        if args.disease.trim().is_empty() {
+            return empty_disease();
+        }
+        if args.country.as_deref().is_some_and(|c| c.trim().is_empty()) {
+            return tool_error(
+                "`country` is empty: omit it for all countries, or pass a name from \
+                 outbreaks_list_countries"
+                    .into(),
+            );
+        }
         for (name, value) in [("since", &args.since), ("until", &args.until)] {
             if !is_date(value) {
                 return tool_error(format!(
@@ -197,6 +212,10 @@ fn is_date(value: &str) -> bool {
             4 | 7 => *b == b'-',
             _ => b.is_ascii_digit(),
         })
+}
+
+fn empty_disease() -> CallToolResult {
+    tool_error("`disease` is empty: pass a disease id from outbreaks_list_diseases".into())
 }
 
 fn tool_error(message: String) -> CallToolResult {
@@ -318,6 +337,46 @@ mod tests {
         let result = call("2024-02-01", "2024-01-31").await;
         assert_eq!(result.is_error, Some(true));
         assert!(text(&result).contains("after"), "{}", text(&result));
+    }
+
+    #[tokio::test]
+    async fn empty_disease_or_country_is_rejected_with_guidance() {
+        let server = Outbreaks::new("http://unused");
+        let measures = |disease: &str, country: Option<&str>| {
+            server.get_measures(Parameters(MeasuresArgs {
+                disease: disease.into(),
+                since: "2024-01-01".into(),
+                until: "2024-01-31".into(),
+                country: country.map(Into::into),
+            }))
+        };
+
+        let result = measures(" ", None).await;
+        assert!(text(&result).contains("`disease` is empty"));
+        let result = measures("mpox", Some("")).await;
+        assert!(text(&result).contains("`country` is empty"));
+        let result = server
+            .list_countries(Parameters(CountriesArgs { disease: "".into() }))
+            .await;
+        assert!(text(&result).contains("`disease` is empty"));
+    }
+
+    #[test]
+    fn misspelled_arguments_are_rejected() {
+        let error = serde_json::from_value::<MeasuresArgs>(serde_json::json!({
+            "disease": "mpox", "since": "2024-01-01", "until": "2024-01-31", "contry": "France"
+        }))
+        .err()
+        .expect("unknown field is an error")
+        .to_string();
+        assert!(
+            error.contains("contry") && error.contains("`country`"),
+            "{error}"
+        );
+        assert!(
+            serde_json::from_value::<CountriesArgs>(serde_json::json!({"disease": "mpox", "x": 1}))
+                .is_err()
+        );
     }
 
     #[tokio::test]
