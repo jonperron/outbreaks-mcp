@@ -39,6 +39,12 @@ struct MeasuresArgs {
     country: Option<String>,
 }
 
+/// Arguments of a tool that takes none. The schema only advertises that; parsing into
+/// this type is what rejects unknown arguments.
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct NoArgs {}
+
 #[tool_router]
 impl Outbreaks {
     fn new(base_url: &str) -> Self {
@@ -68,7 +74,7 @@ impl Outbreaks {
             open_world_hint = true
         )
     )]
-    async fn list_diseases(&self) -> CallToolResult {
+    async fn list_diseases(&self, _: Parameters<NoArgs>) -> CallToolResult {
         self.get("/api/measures/diseases", &[]).await
     }
 
@@ -362,6 +368,12 @@ mod tests {
     }
 
     #[test]
+    fn no_argument_tool_rejects_any_argument() {
+        assert!(serde_json::from_value::<NoArgs>(serde_json::json!({})).is_ok());
+        assert!(serde_json::from_value::<NoArgs>(serde_json::json!({"x": 1})).is_err());
+    }
+
+    #[test]
     fn misspelled_arguments_are_rejected() {
         let error = serde_json::from_value::<MeasuresArgs>(serde_json::json!({
             "disease": "mpox", "since": "2024-01-01", "until": "2024-01-31", "contry": "France"
@@ -383,7 +395,7 @@ mod tests {
     async fn missing_config_becomes_tool_error() {
         let server = Outbreaks::new(" ");
 
-        let result = server.list_diseases().await;
+        let result = server.list_diseases(Parameters(NoArgs {})).await;
 
         assert_eq!(result.is_error, Some(true));
         let message = text(&result);
