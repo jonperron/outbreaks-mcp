@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.1](https://github.com/jonperron/outbreaks-mcp/compare/outbreaks-mcp-v1.0.0...outbreaks-mcp-v1.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* reject arguments on outbreaks_list_diseases ([#9](https://github.com/jonperron/outbreaks-mcp/issues/9)) ([1428adf](https://github.com/jonperron/outbreaks-mcp/commit/1428adf1de9e3e40fec216f9d7ecc057616ff4a7))
+* reject unknown and empty tool arguments ([#8](https://github.com/jonperron/outbreaks-mcp/issues/8)) ([9e5e9bd](https://github.com/jonperron/outbreaks-mcp/commit/9e5e9bd9ba4e34902261fd85635adc06fdb6bb40))
+* stop describing measures as daily counts ([#6](https://github.com/jonperron/outbreaks-mcp/issues/6)) ([2c1d0c9](https://github.com/jonperron/outbreaks-mcp/commit/2c1d0c9ce897178a67bf92f376686d892bd4d05d))
+
 ## [1.0.0](https://github.com/jonperron/outbreaks-mcp/compare/outbreaks-mcp-v0.2.0...outbreaks-mcp-v1.0.0) (2026-12-19)
 
 
